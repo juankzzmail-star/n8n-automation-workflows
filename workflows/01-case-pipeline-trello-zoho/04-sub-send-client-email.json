@@ -1,0 +1,900 @@
+{
+  "name": "Case pipeline · SUB Send documents and invoice to the client",
+  "nodes": [
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "nombre_cliente",
+              "value": "={{ $json.customFieldItems.find(item => item.idCustomField === 'TRELLO_ID')?.value?.text }}"
+            },
+            {
+              "name": "cedula_cliente",
+              "value": "={{ $json.customFieldItems.find(item => item.idCustomField === 'TRELLO_ID')?.value?.text }}"
+            },
+            {
+              "name": "email_cliente",
+              "value": "={{ $json.customFieldItems.find(item => item.idCustomField === 'TRELLO_ID')?.value?.text }}"
+            },
+            {
+              "name": "ctr_numero",
+              "value": "={{ $json.customFieldItems.find(item => item.idCustomField === 'TRELLO_ID')?.value?.number }}"
+            }
+          ]
+        },
+        "options": {
+          "dotNotation": true
+        }
+      },
+      "id": "6bbd1138-932d-4c75-ada0-4f02514a0199",
+      "name": "Datos del cliente",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 5,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        672,
+        192
+      ],
+      "id": "0fd0f3ce-094c-46df-b7ec-4793428f965d",
+      "name": "Merge (Principal)"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8d5eb4b6-aa1a-4184-98de-33e463849af0",
+              "leftValue": "={{ $node[\"Search CONTRATO\"].json[0] ? $node[\"Search CONTRATO\"].json[0].id : $node[\"Search CONTRATO\"].json[\"id\"] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "f8d33f19-830a-41e5-8421-f4aea56a3b7f",
+              "leftValue": "={{ $node[\"Search SARLAFT\"].json[0] ? $node[\"Search SARLAFT\"].json[0].id : $node[\"Search SARLAFT\"].json[\"id\"] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "64c9b211-3314-46b4-9eb9-2f4230db4ca5",
+              "leftValue": "={{ $node[\"Search PODER\"].json[0] ? $node[\"Search PODER\"].json[0].id : $node[\"Search PODER\"].json[\"id\"] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        896,
+        224
+      ],
+      "id": "bc852fed-a9bc-417e-96d0-8aacf648c4d9",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "=PODER - {{ $json.nombre_cliente }}",
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        0,
+        496
+      ],
+      "id": "04943a2e-9194-4a33-a3ed-dcf1c2697466",
+      "name": "Search PODER",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "googleDriveOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "=SARLAFT - {{ $json.nombre_cliente }}",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        0,
+        304
+      ],
+      "id": "8ca545dd-db65-4e57-8244-c730f7d0ebae",
+      "name": "Search SARLAFT",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "googleDriveOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "queryString": "=CONTRATO - {{ $json.nombre_cliente }}",
+        "limit": 1,
+        "filter": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "98d2bcbc-878b-49a2-9a0d-8c6a8f71a279",
+      "name": "Search CONTRATO",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "googleDriveOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/pdf"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        224,
+        496
+      ],
+      "id": "69f5aa60-8087-4c79-a7b2-47c8aa4336e9",
+      "name": "Download PODER",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "googleDriveOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Consolida N items de 'Download PODER' (cada uno con binary 'data') en 1 item\n// con binaries PODER_1..PODER_N. Expone json.poder_properties (CSV) y json.cantidad_poderes.\nconst items = $input.all();\n\nif (items.length === 0) {\n    return [{\n        json: { cantidad_poderes: 0, poder_properties: '' },\n        binary: {}\n    }];\n}\n\nconst binary = {};\nconst properties = [];\n\nfor (let i = 0; i < items.length; i++) {\n    const src = items[i].binary && items[i].binary.data;\n    if (!src) continue;\n    const propName = `PODER_${i + 1}`;\n    const fileName = src.fileName || `PODER_${i + 1}.pdf`;\n    binary[propName] = { ...src, fileName };\n    properties.push(propName);\n}\n\nreturn [{\n    json: {\n        cantidad_poderes: properties.length,\n        poder_properties: properties.join(',')\n    },\n    binary\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        496
+      ],
+      "id": "3749ce94-2b5b-4ea6-a77b-2b5cae11c3eb",
+      "name": "Consolidar PODER"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/pdf"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6b153b59-8a32-4382-85e0-0472b0166c40",
+      "name": "Download CONTRATO",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "googleDriveOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "998dc5e0-03bc-4d3b-aeb2-c12f0a8d031d",
+              "name": "CONTRATO",
+              "value": "=data",
+              "type": "binary"
+            },
+            {
+              "id": "3a89285c-18d6-4975-90d7-48962e404580",
+              "name": "CONTRATO.fileName",
+              "value": "CONTRATO.pdf",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "390aacdd-05ef-49d8-aa58-74b17e490a8c",
+      "name": "Set CONTRATO"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "application/pdf"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        224,
+        304
+      ],
+      "id": "bb177dcb-9251-48b5-839b-cdec23d8b54b",
+      "name": "Download SARLAFT",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "googleDriveOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "998dc5e0-03bc-4d3b-aeb2-c12f0a8d031d",
+              "name": "SARLAFT",
+              "value": "=data",
+              "type": "binary"
+            },
+            {
+              "id": "513d6288-803a-42e2-8d10-e6170ebb790a",
+              "name": "SARLAFT.fileName",
+              "value": "SARLAFT.pdf",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        448,
+        304
+      ],
+      "id": "38d5c47f-a354-4648-89a3-a573913b4f33",
+      "name": "Set SARLAFT"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "id": {
+          "__rl": true,
+          "value": "={{$node[\"Get Card Data\"].json.id}}",
+          "mode": "id"
+        },
+        "updateFields": {
+          "idList": "TRELLO_ID"
+        }
+      },
+      "id": "cc9a5999-2a30-4ac6-af15-7b34159166a8",
+      "name": "Move Card to Sent1",
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        128
+      ],
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "cardComment",
+        "cardId": {
+          "__rl": true,
+          "value": "={{$node[\"Get Card Data\"].json.id}}\n",
+          "mode": "id"
+        },
+        "text": "=✅ Documentos enviados correctamente el {{ $now.toLocaleString(\"es-CO\", { timeZone: \"America/Bogota\", year: \"numeric\", month: \"2-digit\", day: \"2-digit\", hour: \"2-digit\", minute: \"2-digit\" }) }}.\n\n"
+      },
+      "id": "7b1968b3-a76e-444e-9f24-ada30d99efc4",
+      "name": "Add Comment1",
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        128
+      ],
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email_cliente }}",
+        "subject": "=Documentos Legales - {{ $json.nombre_cliente }}",
+        "message": "=<p>Estimado <strong>{{ $json.nombre_cliente }}</strong>,</p>\n\n<p>¡Le damos una cálida bienvenida a Firm! Nos complace contar con usted como cliente, y estamos aquí para brindarle el mejor apoyo en asesoría jurídica y financiera a lo largo de nuestro contrato. Le mantendremos informada con reportes y novedades que puedan ser de su interés.</p>\n\n<p>A continuación, le adjuntamos los documentos necesarios para iniciar este proceso:</p>\n\n<p>\n    1. Contrato CTR {{ $json.ctr_numero }}<br>\n    2. Poder para las entidades correspondientes<br>\n    3. Formulario SARLAFT CTR {{ $json.ctr_numero }}\n</p>\n\n<p>Le solicitamos, por favor, que lea cuidadosamente cada uno de los documentos adjuntos. Una vez revisados, le agradecemos que confirme por esta misma vía si está de acuerdo y acepta los términos y condiciones indicados, junto con la copia del documento de identidad.</p>\n\n<p>Estamos atentos para resolver cualquier duda o inquietud que pueda surgir; puede contactarnos al número 000000000 o responder a este correo.</p>\n\n<p>Gracias nuevamente por la confianza depositada en nosotros. Nos entusiasma comenzar esta colaboración.</p>\n\n<p>Cordialmente</p>",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {
+                "property": "={{ $json.poder_properties ? 'CONTRATO,SARLAFT,INVOICE,' + $json.poder_properties : 'CONTRATO,SARLAFT,INVOICE' }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "c7a96a85-a3f0-4ea4-bcc5-03f9e7d5bd2f",
+      "name": "Gmail1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        128
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "gmailOAuth2 (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "cardComment",
+        "cardId": {
+          "__rl": true,
+          "value": "={{ $json.action.data.card.id }}",
+          "mode": "id"
+        },
+        "text": "⚠️ Error: la tarjeta fue movida directamente a 'aprobado enviar a cliente' sin generar documentos. No se ha enviado correo. Por favor, mover la tarjeta a 'generar documentos' y reintentar el proceso."
+      },
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        336
+      ],
+      "id": "2ccc2b46-e5a8-4c66-b4a0-e1b0c63daa33",
+      "name": "Error (lista equivocada)3",
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "id": {
+          "__rl": true,
+          "value": "={{ $json.cardId }}",
+          "mode": "id"
+        },
+        "additionalFields": {
+          "customFieldItems": true
+        }
+      },
+      "id": "cb7faa96-d833-420f-b011-8ba5f8f26537",
+      "name": "Get Card Data",
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        224
+      ],
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "cardId"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -672,
+        224
+      ],
+      "id": "d5451e5b-07cc-4a87-b1c5-dd27423cc56a",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "url": "={{ `https://invoice.zoho.com/api/v3/invoices/${$('Buscar Invoices Zoho').first().json.invoices[0].invoice_id}` }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "YOUR_ZOHO_ORG_ID"
+            },
+            {
+              "name": "accept",
+              "value": "pdf"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "download-invoice-pdf-1",
+      "name": "Download Invoice PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        -192
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "inv1",
+              "name": "INVOICE",
+              "value": "=data",
+              "type": "binary"
+            },
+            {
+              "id": "inv2",
+              "name": "INVOICE.fileName",
+              "value": "=FACTURA.pdf",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-invoice-binary-1",
+      "name": "Set INVOICE",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        -192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://invoice.zoho.com/api/v3/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "YOUR_ZOHO_ORG_ID"
+            },
+            {
+              "name": "email",
+              "value": "={{ $('Datos del cliente').first().json.email_cliente }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "buscar-contacto-inv-1",
+      "name": "Buscar Contacto Invoice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -720,
+        -192
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://invoice.zoho.com/api/v3/invoices",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "YOUR_ZOHO_ORG_ID"
+            },
+            {
+              "name": "customer_id",
+              "value": "={{ $('Buscar Contacto Invoice').first().json.contacts[0].contact_id }}"
+            },
+            {
+              "name": "sort_column",
+              "value": "created_time"
+            },
+            {
+              "name": "sort_order",
+              "value": "D"
+            },
+            {
+              "name": "per_page",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "buscar-invoices-z-1",
+      "name": "Buscar Invoices Zoho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -480,
+        -192
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Datos del cliente": {
+      "main": [
+        [
+          {
+            "node": "Search CONTRATO",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search SARLAFT",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search PODER",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge (Principal)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Buscar Contacto Invoice",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge (Principal)": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Gmail1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error (lista equivocada)3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search PODER": {
+      "main": [
+        [
+          {
+            "node": "Download PODER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search SARLAFT": {
+      "main": [
+        [
+          {
+            "node": "Download SARLAFT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search CONTRATO": {
+      "main": [
+        [
+          {
+            "node": "Download CONTRATO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download PODER": {
+      "main": [
+        [
+          {
+            "node": "Consolidar PODER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar PODER": {
+      "main": [
+        [
+          {
+            "node": "Merge (Principal)",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Download CONTRATO": {
+      "main": [
+        [
+          {
+            "node": "Set CONTRATO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set CONTRATO": {
+      "main": [
+        [
+          {
+            "node": "Merge (Principal)",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Download SARLAFT": {
+      "main": [
+        [
+          {
+            "node": "Set SARLAFT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set SARLAFT": {
+      "main": [
+        [
+          {
+            "node": "Merge (Principal)",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Add Comment1": {
+      "main": [
+        [
+          {
+            "node": "Move Card to Sent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail1": {
+      "main": [
+        [
+          {
+            "node": "Add Comment1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Card Data": {
+      "main": [
+        [
+          {
+            "node": "Datos del cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get Card Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Invoice PDF": {
+      "main": [
+        [
+          {
+            "node": "Set INVOICE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set INVOICE": {
+      "main": [
+        [
+          {
+            "node": "Merge (Principal)",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Buscar Contacto Invoice": {
+      "main": [
+        [
+          {
+            "node": "Buscar Invoices Zoho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Invoices Zoho": {
+      "main": [
+        [
+          {
+            "node": "Download Invoice PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

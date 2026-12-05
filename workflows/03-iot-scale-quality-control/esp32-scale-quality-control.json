@@ -1,0 +1,270 @@
+{
+  "name": "IoT scale · Quality control and inventory (ESP32 webhook)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "Metrology Co-webhook",
+        "options": {}
+      },
+      "name": "Webhook ESP32",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -368,
+        288
+      ],
+      "id": "7d7a314d-7116-4cf5-9e0c-4edabe91aa51"
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.body.boton }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "1"
+            },
+            {
+              "value2": "2",
+              "output": 1
+            },
+            {
+              "value2": "3",
+              "output": 2
+            }
+          ]
+        },
+        "fallbackOutput": 3
+      },
+      "name": "Switch por Botón",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        256
+      ],
+      "id": "115a388b-9c6c-4ca7-be33-417686233218"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [],
+          "number": [
+            {
+              "value1": "={{ $json.body.peso }}",
+              "operation": "larger",
+              "value2": 52
+            },
+            {
+              "value1": "={{$json.peso}}",
+              "value2": 48
+            }
+          ]
+        }
+      },
+      "name": "Evaluador Tolerancia (±2g)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        80,
+        96
+      ],
+      "id": "0f4274c3-628a-4082-b6ff-532ccd160578"
+    },
+    {
+      "parameters": {
+        "sendTo": "someone@example.com",
+        "subject": "ALERTA DE CALIDAD: Peso fuera de tolerancia",
+        "message": "=¡Atención!\n\nSe ha presionado el botón de Calidad y la medición actual está fuera del estándar temporal de 50g (Tolerancia ±2g).\n\n🔹 Peso registrado: {{$json.peso}} g\n\nPor favor revise el lote actual de producción.",
+        "options": {}
+      },
+      "name": "Alerta Gmail (Calidad)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        304,
+        96
+      ],
+      "id": "3d3b1298-0472-4e9f-912e-803ec78d96bf",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "gmailOAuth2 (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/GOOGLE_FILE_ID/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Hoja 1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ID Boton": "={{ $json.body.boton }}",
+            "Peso ": "={{ $json.body.peso }}",
+            "Fecha": "={{ $now.setZone('America/Bogota').toFormat('yyyy-MM-dd HH:mm:ss') }}"
+          },
+          "matchingColumns": [
+            "Fecha"
+          ],
+          "schema": [
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Peso ",
+              "displayName": "Peso ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ID Boton",
+              "displayName": "ID Boton",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Registro de Inventario (Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.1,
+      "position": [
+        80,
+        288
+      ],
+      "id": "d0a14da9-6795-49d9-a48d-de68e6be9d9d",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "googleSheetsOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 🎛️ MODO PRODUCCIÓN: Acumula mediciones reales (máx 3) entre ejecuciones\nconst MODO_PRUEBA = false;\n\nconst staticData = $getWorkflowStaticData('global');\nstaticData.mediciones = staticData.mediciones || [];\n\n// Aseguramos formato numérico\nconst nuevoPeso = Number($input.item.json.body.peso);\n\nif (isNaN(nuevoPeso)) {\n  throw new Error(\"El valor del peso no es válido o no se encontró en el payload.\");\n}\n\nlet mediciones = [];\n\n// === MODO PRODUCCIÓN ===\nstaticData.mediciones.push(nuevoPeso);\n\n// Mantenemos estrictamente un buffer de las últimas 3 mediciones físicas\nif (staticData.mediciones.length > 3) {\n  staticData.mediciones.shift();\n}\n\nmediciones = staticData.mediciones;\n\nconst n = mediciones.length;\n\n// Cálculos estadísticos\nconst suma = mediciones.reduce((a, b) => a + b, 0);\nconst media = suma / n;\n\nconst sumaVarianza = mediciones.reduce((a, b) => a + Math.pow(b - media, 2), 0);\nconst varianza = n > 1 ? sumaVarianza / (n - 1) : 0;\nconst desviacionEstandar = Math.sqrt(varianza);\nconst incertidumbreTipoA = n > 1 ? desviacionEstandar / Math.sqrt(n) : 0;\n\n// Construcción del reporte usando HTML para Gmail\nconst reporteHTML = `\n  <div style=\"font-family: Arial, sans-serif; color: #333; max-width: 600px; border: 1px solid #ddd; border-radius: 8px; padding: 20px;\">\n    <h2 style=\"color: #0056b3; margin-top: 0;\">📊 Reporte Técnico Metrológico</h2>\n    <p><strong>Muestra Histórica Módulo:</strong> n = ${n}</p>\n    <hr style=\"border: 0; border-top: 1px solid #eee; margin: 15px 0;\">\n    \n    <ul style=\"list-style-type: none; padding-left: 0;\">\n      <li style=\"margin-bottom: 8px;\">🔹 <strong>Media Aritmética:</strong> ${media.toFixed(3)} g</li>\n      <li style=\"margin-bottom: 8px;\">🔹 <strong>Desviación Estándar (s):</strong> ${desviacionEstandar.toFixed(3)} g</li>\n      <li style=\"margin-bottom: 8px;\">🔹 <strong>Varianza (s²):</strong> ${varianza.toFixed(3)} g²</li>\n      <li style=\"margin-bottom: 8px;\">🔹 <strong>Incertidumbre Tipo A (uA):</strong> ${incertidumbreTipoA.toFixed(3)} g</li>\n    </ul>\n    \n    <hr style=\"border: 0; border-top: 1px solid #eee; margin: 15px 0;\">\n    <p style=\"font-size: 0.9em; color: #555;\">\n      <strong>Mediciones en la muestra activa actual:</strong><br>\n      [ ${mediciones.map(v => v.toFixed(3)).join(' g, ')} g ]\n    </p>\n  </div>\n`;\n\nreturn {\n  reporte: reporteHTML,\n  media,\n  desviacionEstandar,\n  incertidumbreTipoA\n};"
+      },
+      "name": "Cómputo Metrológico Acumulado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        480
+      ],
+      "id": "c3168761-0125-468b-8c88-3bb4d8a22316"
+    },
+    {
+      "parameters": {
+        "sendTo": "someone@example.com",
+        "subject": "Reporte Analítico en Tiempo Real",
+        "message": "={{$json.reporte}}",
+        "options": {}
+      },
+      "name": "Envío Reporte Técnico (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        304,
+        480
+      ],
+      "id": "4cf879c4-0638-4434-af07-00931125d262",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "gmailOAuth2 (set your own)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook ESP32": {
+      "main": [
+        [
+          {
+            "node": "Switch por Botón",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch por Botón": {
+      "main": [
+        [
+          {
+            "node": "Evaluador Tolerancia (±2g)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registro de Inventario (Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cómputo Metrológico Acumulado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluador Tolerancia (±2g)": {
+      "main": [
+        [
+          {
+            "node": "Alerta Gmail (Calidad)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cómputo Metrológico Acumulado": {
+      "main": [
+        [
+          {
+            "node": "Envío Reporte Técnico (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

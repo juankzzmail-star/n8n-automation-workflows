@@ -1,0 +1,710 @@
+{
+  "name": "Case pipeline · SUB Generate documents (Google Docs templates to PDF on the card)",
+  "nodes": [
+    {
+      "parameters": {
+        "resource": "attachment",
+        "operation": "create",
+        "cardId": {
+          "__rl": true,
+          "value": "={{ $('Información de la Tarjeta').item.json.id }}",
+          "mode": "id"
+        },
+        "url": "=https://docs.google.com/document/d/{{ $node[\"SARLAFT NUEVO\"].json[\"documentId\"] }}/export?format=pdf",
+        "additionalFields": {
+          "name": "={{ $node[\"Copy SARLAFT\"].json.name }}"
+        }
+      },
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "f8405df6-8280-4858-b8d1-8d69bb2d0d15",
+      "name": "Create an attachment",
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "attachment",
+        "operation": "create",
+        "cardId": {
+          "__rl": true,
+          "value": "={{ $('Información de la Tarjeta').first().json.id }}",
+          "mode": "id"
+        },
+        "url": "=https://docs.google.com/document/d/{{ $json.documentId }}/export?format=pdf",
+        "additionalFields": {
+          "name": "={{ $('Copia PODER').item.json.name }}"
+        }
+      },
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        672,
+        208
+      ],
+      "id": "84d6333a-7077-4136-91c3-882eae7a5a3d",
+      "name": "Create an attachment2",
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "attachment",
+        "operation": "create",
+        "cardId": {
+          "__rl": true,
+          "value": "={{ $('Información de la Tarjeta').item.json.id }}",
+          "mode": "id"
+        },
+        "url": "=https://docs.google.com/document/d/{{ $node[\"CONTRATO NUEVO\"].json[\"documentId\"] }}/export?format=pdf",
+        "additionalFields": {
+          "name": "={{ $node[\"Copia CONTRATO\"].json.name }}"
+        }
+      },
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        448,
+        464
+      ],
+      "id": "c3324c5c-1c21-43e1-8fa7-9c8850aaf98b",
+      "name": "Create an attachment1",
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "GOOGLE_FILE_ID",
+          "mode": "id"
+        },
+        "name": "=SARLAFT - {{ $node[\"Extraer Datos del Cliente\"].json.nombre_cliente }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "54f17c94-5868-404b-801b-8cdb56541fc2",
+      "name": "Copy SARLAFT",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "googleDriveOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "GOOGLE_FILE_ID",
+          "mode": "id"
+        },
+        "name": "=CONTRATO - {{ $node[\"Extraer Datos del Cliente\"].json.nombre_cliente }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        0,
+        464
+      ],
+      "id": "37ca3f94-5e62-4b56-869a-a1e6926edd1b",
+      "name": "Copia CONTRATO",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "googleDriveOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "value": "GOOGLE_FILE_ID",
+          "mode": "id"
+        },
+        "name": "=PODER - {{$json.entidad.toUpperCase().replace(/[\\/\\\\?%*:|\"<>]/g, '')}} - {{$json.nombre_cliente}}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        224,
+        208
+      ],
+      "id": "f7b5545c-3d05-4993-bd87-7a99acbcbe2c",
+      "name": "Copia PODER",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "googleDriveOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "replaceAll",
+              "text": "{{nombre_cliente}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.nombre_cliente }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{cedula_cliente}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.cedula_cliente }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "1b0a8f24-83bf-44ed-8e84-13c3af9f23ca",
+      "name": "SARLAFT NUEVO",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "",
+          "name": "googleDocsOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "replaceAll",
+              "text": "{{nombre_cliente}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.nombre_cliente }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{cedula_cliente}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.cedula_cliente }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{json.contrato_cliente}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.contrato_cliente }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{p1}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.p1 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{e1}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.e1 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{o1}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.o1 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{p2}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.p2 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{e2}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.e2 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{o2}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.o2 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{p3}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.p3 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{e3}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.e3 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{o3}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.o3 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{p4}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.p4 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{e4}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.e4 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{o4}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.o4 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{p5}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.p5 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{e5}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.e5 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{o5}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.o5 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{p6}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.p6 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{e6}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.e6 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{o6}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.o6 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{p7}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.p7 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{e7}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.e7 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{o7}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.o7 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{p8}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.p8 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{e8}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.e8 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{o8}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.o8 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{dia}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.dia }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{mes}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.mes }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{ano}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.ano }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{direccion_cliente}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.direccion_cliente }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{municipio_cliente}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.municipio_cliente }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{celular_cliente}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.celular_cliente }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{email_cliente}}",
+              "replaceText": "={{ $('Extraer Datos del Cliente').item.json.email_cliente }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{fecha1}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.fecha1 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{valor1}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.valor1 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{fecha2}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.fecha2 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{valor2}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.valor2 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{fecha3}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.fecha3 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{valor3}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.valor3 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{fecha4}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.fecha4 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{valor4}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.valor4 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{fecha5}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.fecha5 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{valor5}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.valor5 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{fecha6}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.fecha6 }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{valor6}}",
+              "replaceText": "={{ $node['Extraer Datos del Cliente'].json.valor6 }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        224,
+        464
+      ],
+      "id": "f371197a-a9b7-4490-87c3-9835993d7ecc",
+      "name": "CONTRATO NUEVO",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "",
+          "name": "googleDocsOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "replaceAll",
+              "text": "{{nombre_cliente}}",
+              "replaceText": "={{ $('Expandir Entidades').item.json.nombre_cliente }} "
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{cedula_cliente}}",
+              "replaceText": "={{ $('Expandir Entidades').item.json.cedula_cliente }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{dia}}",
+              "replaceText": "={{ $('Expandir Entidades').item.json.dia }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{mes}}",
+              "replaceText": "={{ $('Expandir Entidades').item.json.mes }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{ano}}",
+              "replaceText": "={{ $('Expandir Entidades').item.json.ano }}"
+            },
+            {
+              "action": "replaceAll",
+              "text": "{{entidad}}",
+              "replaceText": "={{ $('Expandir Entidades').item.json.entidad.toUpperCase() }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        448,
+        208
+      ],
+      "id": "f995e6c6-08c5-486f-9747-e0f8a1bbb091",
+      "name": "PODER NUEVO",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "",
+          "name": "googleDocsOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "id": {
+          "__rl": true,
+          "value": "={{ $json.cardId }}",
+          "mode": "id"
+        },
+        "additionalFields": {
+          "customFieldItems": true
+        }
+      },
+      "id": "f7a9ef05-5a7f-4083-8a6b-41dcf7e4fdf4",
+      "name": "Información de la Tarjeta",
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        -448,
+        208
+      ],
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "cardId"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -672,
+        208
+      ],
+      "id": "23fb9759-5310-4ba1-9e88-ecdd8d640ea5",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Obtenemos los datos crudos de Trello\nconst cardData = $('Información de la Tarjeta').item.json;\nconst customFields = cardData.customFieldItems || [];\nconst description = cardData.desc || \"\";\n\n// 2. Función auxiliar que busca por ID \nconst getField = (id) => {\n  const field = customFields.find(f => f.idCustomField === id);\n  return field?.value?.text || field?.value?.date || field?.value?.number || \"\";\n};\n\n// 3. Extraemos TODOS los datos básicos\nconst datosBasicos = {\n  nombre_cliente: getField('TRELLO_ID'),\n  cedula_cliente: getField('TRELLO_ID'),\n  email_cliente:  getField('TRELLO_ID'),\n  celular_cliente: getField('TRELLO_ID'),\n  direccion_cliente: getField('TRELLO_ID'),\n  municipio_cliente: getField('TRELLO_ID'),\n  contrato_cliente: getField('TRELLO_ID') \n};\n\n// 4. Lógica de fechas\nconst fechaRaw = getField('TRELLO_ID');\nlet fechaProcesada = { dia: \"XX\", mes: \"Xxxxx\", ano: \"20XX\" };\n\nif (fechaRaw) {\n  const partes = String(fechaRaw).trim().split('T')[0].split('-');\n  if (partes.length >= 3) {\n    const nombresMeses = [\"Enero\", \"Febrero\", \"Marzo\", \"Abril\", \"Mayo\", \"Junio\", \"Julio\", \"Agosto\", \"Septiembre\", \"Octubre\", \"Noviembre\", \"Diciembre\"];\n    fechaProcesada = {\n      dia: String(parseInt(partes[2])),\n      mes: nombresMeses[parseInt(partes[1]) - 1],\n      ano: String(partes[0])\n    };\n  }\n}\n\n// 5. EXTRACCIÓN DE PROCESOS (REGEX CORREGIDA PARA NEGRITAS **)\nconst obligationsArray = [];\nconst filasParaContrato = {};\n\nfor (let i = 1; i <= 8; i++) { \n  filasParaContrato[`p${i}`] = \"---\";\n  filasParaContrato[`e${i}`] = \"---\";\n  filasParaContrato[`o${i}`] = \"---\";\n}\n\nconst bloques = description.split('---');\nlet counter = 1;\n\nfor (const bloque of bloques) {\n    // Esta regex ahora salta cualquier combinación de : , * y espacios\n    const matchProceso = bloque.match(/PROCESO[:\\s*]+([^\\n\\r*]+)/i);\n    const matchEntidad = bloque.match(/ENTIDAD[:\\s*]+([^\\n\\r*]+)/i);\n    const matchObligacion = bloque.match(/OBLIGACIÓN[:\\s*]+([^\\n\\r*]+)/i);\n\n    const proceso = matchProceso ? matchProceso[1].trim() : \"\";\n    const entidad = matchEntidad ? matchEntidad[1].trim() : \"\";\n    const obligacion = matchObligacion ? matchObligacion[1].trim() : \"\";\n\n    if (proceso && ![\"N/A\", \"---\", \"null\", \"resumen de procesos\"].includes(proceso.toLowerCase().trim())) {\n        obligationsArray.push({ proceso, entidad, obligacion });\n        if (counter <= 8) {\n            filasParaContrato[`p${counter}`] = proceso;\n            filasParaContrato[`e${counter}`] = entidad;\n            filasParaContrato[`o${counter}`] = obligacion;\n            counter++;\n        }\n    }\n}\n\n// 6. LÓGICA DE CUOTAS\nconst valorTotalAcordado = parseFloat(getField('TRELLO_ID')) || 0;\nconst cuotasParaContrato = {};\n\nlet numCuotas = 1; \nconst cuotaField = customFields.find(f => f.idCustomField === 'TRELLO_ID');\nif (cuotaField) {\n    if (cuotaField.value?.number) numCuotas = parseInt(cuotaField.value.number);\n    else if (cuotaField.idValue === 'TRELLO_ID') numCuotas = 3; \n    else if (cuotaField.idValue === 'TRELLO_ID') numCuotas = 6; \n}\n\nconst valorPorCuota = Math.round(valorTotalAcordado / (numCuotas || 1));\nconst fechaPrimerPagoRaw = getField('TRELLO_ID');\nlet startD = fechaPrimerPagoRaw ? new Date(fechaPrimerPagoRaw) : new Date();\n\nfor (let i = 1; i <= 6; i++) { \n    if (i <= numCuotas) {\n        let d = new Date(startD.getFullYear(), startD.getMonth() + (i - 1), startD.getDate());\n        cuotasParaContrato[`fecha${i}`] = d.toLocaleDateString('es-CO');\n        cuotasParaContrato[`valor${i}`] = \"$\" + valorPorCuota.toLocaleString('es-CO');\n    } else {\n        cuotasParaContrato[`fecha${i}`] = \"---\";\n        cuotasParaContrato[`valor${i}`] = \"---\";\n    }\n}\n\n// 7. Extraer entidades únicas (Deduplicación)\nconst entidades = [...new Set(obligationsArray.map(o => o.entidad).filter(e => e && e !== \"N/A\"))];\n\nreturn {\n  json: {\n    ...datosBasicos,\n    ...fechaProcesada,\n    ...filasParaContrato,\n    ...cuotasParaContrato,\n    obligations: obligationsArray,\n    entidades\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        208
+      ],
+      "id": "9e0a850b-81b5-431a-a794-fa7956446fd3",
+      "name": "Extraer Datos del Cliente"
+    },
+    {
+      "parameters": {
+        "jsCode": "if (!items.length) {\n  console.log(\"No items recibidos en Expandir Entidades\");\n  return [];\n}\n\nconst base = items[0].json;\n\n// Validamos existencia del array 'entidades'\nif (!base.entidades || !Array.isArray(base.entidades)) {\n  console.log(\"No se encontró el array 'entidades'. Valor recibido:\", base.entidades);\n  return [];\n}\n\n// Si no hay entidades, terminamos sin generar poderes\nif (base.entidades.length === 0) {\n  console.log(\"El array 'entidades' está vacío. No se generarán poderes.\");\n  return [];\n}\n\nconsole.log(\"Expandir Entidades - Recibidas:\", base.entidades.length, \"entidades\");\nconsole.log(\"Entidades:\", base.entidades);\n\n// Generamos un item por cada entidad\nconst output = base.entidades.map((entidad, index) => {\n  return {\n    json: {\n      ...base,\n      entidad: entidad,       // entidad actual\n      entidadIndex: index + 1 // índice comenzando en 1\n    }\n  };\n});\n\nconsole.log(\"Expandir Entidades - Generados:\", output.length, \"items\");\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        208
+      ],
+      "id": "ee00c94e-c428-4948-8cb4-6bc6e50a7ca8",
+      "name": "Expandir Entidades"
+    }
+  ],
+  "connections": {
+    "Copy SARLAFT": {
+      "main": [
+        [
+          {
+            "node": "SARLAFT NUEVO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copia CONTRATO": {
+      "main": [
+        [
+          {
+            "node": "CONTRATO NUEVO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copia PODER": {
+      "main": [
+        [
+          {
+            "node": "PODER NUEVO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SARLAFT NUEVO": {
+      "main": [
+        [
+          {
+            "node": "Create an attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CONTRATO NUEVO": {
+      "main": [
+        [
+          {
+            "node": "Create an attachment1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PODER NUEVO": {
+      "main": [
+        [
+          {
+            "node": "Create an attachment2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Información de la Tarjeta": {
+      "main": [
+        [
+          {
+            "node": "Extraer Datos del Cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Información de la Tarjeta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer Datos del Cliente": {
+      "main": [
+        [
+          {
+            "node": "Copia CONTRATO",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Copy SARLAFT",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Expandir Entidades",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expandir Entidades": {
+      "main": [
+        [
+          {
+            "node": "Copia PODER",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

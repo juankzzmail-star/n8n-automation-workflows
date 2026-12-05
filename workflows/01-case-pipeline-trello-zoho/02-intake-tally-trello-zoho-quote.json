@@ -1,0 +1,938 @@
+{
+  "name": "Case pipeline · Intake (Tally form to Trello card + Zoho contact and quote)",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://api.trello.com/1/boards/TRELLO_ID/lists",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "trelloApi",
+        "options": {
+          "response": {
+            "response": {}
+          }
+        }
+      },
+      "id": "68f47911-b009-425d-83c1-9d38795ad4e4",
+      "name": "HTTP - Get Lists",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -2464,
+        128
+      ],
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "const lists = $input.all().map(i => i.json);\nconst target = lists.find(l => (l.name || '').toLowerCase() === 'nuevos casos');\nif (!target) throw new Error('Lista \"Nuevos Casos\" no encontrada.');\nconst tallyData = $items(\"Tally Trigger\")[0].json;\nreturn [{ json: { ...tallyData, listId: target.id } }];"
+      },
+      "id": "bd731ac1-7f5c-42b9-a753-d06d201b5b80",
+      "name": "Function - Find List",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        -2240,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "listId": "={{ $json.listId }}",
+        "name": "={{ $json.question_PON6E1.value }}",
+        "additionalFields": {}
+      },
+      "id": "d0d79e3a-e261-4018-aa92-e16e1681dd74",
+      "name": "Create Card",
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        -2016,
+        128
+      ],
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://invoice.zoho.com/api/v3/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "YOUR_ZOHO_ORG_ID"
+            },
+            {
+              "name": "email",
+              "value": "={{ ($('Tally Trigger').first().json.question_4rY8kr.value || '').trim() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2518ec81-a1c6-4500-8c74-2c76295f141b",
+      "name": "Buscar Email Zoho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1792,
+        128
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "74d75f15-6492-4923-b3b6-af99c99daa71",
+              "leftValue": "={{ $json.contacts.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b594093c-c7f1-45ff-bdbd-fe0f41b63f42",
+      "name": "¿Existe por Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1568,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://invoice.zoho.com/api/v3/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "YOUR_ZOHO_ORG_ID"
+            },
+            {
+              "name": "contact_name",
+              "value": "={{ ($('Tally Trigger').first().json.question_PON6E1.value || '').trim() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0c0bcb72-337e-456e-a423-fb362b10f687",
+      "name": "Buscar Nombre Zoho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1344,
+        128
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const tallyData = $('Tally Trigger').first().json;\n\n// Aplanar datos de Tally PRIMERO (el nodo Tally entrega {label, value, type})\nconst cleanData = {};\nfor (const key in tallyData) {\n    if (key.startsWith('question_') && tallyData[key] && typeof tallyData[key] === 'object' && Object.prototype.hasOwnProperty.call(tallyData[key], 'value')) {\n        const rawVal = tallyData[key].value;\n        cleanData[key] = (typeof rawVal === 'string') ? rawVal.trim() : rawVal;\n    } else {\n        cleanData[key] = tallyData[key];\n    }\n}\n\n// Extraer desde cleanData (ya son strings planos)\nconst cedula     = String(cleanData['question_EWGX1l'] || '').trim();\nconst tallyEmail = String(cleanData['question_4rY8kr'] || '').trim();\nconst tallyPhone = String(cleanData['question_rPQ6Ko'] || '').trim();\n\nlet zohoContact   = null;\nlet foundViaEmail = false;\n\n// 1. Buscar por email exacto\ntry {\n    const emailResult = $('Buscar Email Zoho').first().json;\n    if (emailResult.contacts && emailResult.contacts.length > 0) {\n        zohoContact   = emailResult.contacts[0];\n        foundViaEmail = true;\n    }\n} catch (e) {}\n\n// 2. Buscar por cedula (search_text en notes)\nif (!zohoContact && cedula) {\n    try {\n        const cedulaResult = $('Buscar Cedula Zoho').first().json;\n        if (cedulaResult.contacts && cedulaResult.contacts.length > 0) {\n            const match = cedulaResult.contacts.find(c =>\n                c.notes && c.notes.includes(cedula)\n            );\n            if (match) zohoContact = match;\n        }\n    } catch (e) {}\n}\n\n// 3. Buscar por nombre — verificar cedula si está en notes\nif (!zohoContact) {\n    try {\n        const nameResult = $('Buscar Nombre Zoho').first().json;\n        if (nameResult.contacts && nameResult.contacts.length > 0) {\n            const verified = cedula\n                ? nameResult.contacts.find(c => c.notes && c.notes.includes(cedula))\n                : null;\n            zohoContact = verified || nameResult.contacts[0];\n        }\n    } catch (e) {}\n}\n\nlet isNewClient     = true;\nlet customerId      = null;\nlet needsEmailUpdate = false;\n\nif (zohoContact) {\n    isNewClient = false;\n    customerId  = zohoContact.contact_id;\n\n    if (foundViaEmail) {\n        // El email ya existe (fue la forma en que lo encontramos)\n        needsEmailUpdate = false;\n    } else {\n        // Encontrado por cedula o nombre — verificar si el email es nuevo\n        // Nota: la lista de contactos de Zoho no incluye contact_persons,\n        // así que si llegamos aquí asumimos que el email es nuevo (se confirma en Build Updated Contact)\n        needsEmailUpdate = tallyEmail ? true : false;\n    }\n}\n\nreturn [{\n    json: {\n        ...cleanData,\n        zoho_customer_id:   customerId,\n        is_new_client:      isNewClient,\n        needs_email_update: needsEmailUpdate,\n        tally_email:        tallyEmail,\n        tally_phone:        tallyPhone\n    }\n}];\n"
+      },
+      "id": "ed29cd75-541d-4901-8427-884d098d0acb",
+      "name": "Higienizador de Datos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1120,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1234",
+              "leftValue": "={{ $json.is_new_client }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3d4873b1-0e59-4ad7-94e2-b0355da982c6",
+      "name": "¿Es Nuevo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -896,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://invoice.zoho.com/api/v3/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "YOUR_ZOHO_ORG_ID"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contact_name: $json.question_PON6E1 || '', notes: 'cedula: ' + ($json.question_EWGX1l || ''), contact_persons: [{ email: $json.question_4rY8kr || '', phone: $json.question_rPQ6Ko || '' }] }) }}",
+        "options": {}
+      },
+      "id": "bb5b93df-db1a-45bd-9846-8ea74f13afb2",
+      "name": "Crear Cliente Zoho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "9c23abfc-68dc-47f8-b093-d1965df85381",
+      "name": "Unir Flujo",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        224,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.trello.com/1/boards/TRELLO_ID/customFields",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "trelloApi",
+        "options": {}
+      },
+      "id": "4b3f8787-f62c-472f-b680-2e9c6eaf47f9",
+      "name": "HTTP - Get CustomFields",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        48
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "// 1. Validar si llegaron campos de Trello\nconst allItems = $input.all();\nif (allItems.length === 0) {\n    return []; // Si el nodo anterior falló, salimos sin error para no trabar el flujo\n}\n\nconst allCF = allItems.map(i => i.json); \nconst cleanData = $items(\"Code - Calculadora\")[0].json; \nconst cardId = $items(\"Create Card\")[0].json.id;\nconst outputs = [];\n\n// Función para limpiar valores\nconst getVal = (v) => (v && typeof v === 'object' && v.hasOwnProperty('value')) ? v.value : v;\n\nconst mappings = {\n  'Nombre':               'question_PON6E1',\n  'Cedula':               'question_EWGX1l',\n  'Teléfono':             'question_rPQ6Ko',\n  'Email':                'question_4rY8kr',\n  'Fecha':                'question_jPryMQ',\n  'Dirección':            'question_OGxZDg', \n  'Municipio':            'question_GlOVxk',\n  'Valor Total Acordado': 'valorTotal',\n  'Cantidad Entidades':  'cantidadEntidades' \n};\n\n// 2. Mapeo inteligente\nfor (const [trelloName, dataKey] of Object.entries(mappings)) {\n  let value = getVal(cleanData[dataKey]); \n  \n  if (value === undefined || value === null || value === '' || value === 'null') continue;\n  \n  // Buscar el campo en la lista que viene de Trello\n  const cf = allCF.find(c => (c.name || '').toLowerCase().trim() === trelloName.toLowerCase().trim());\n  \n  if (cf) {\n      let body = {};\n      const strValue = String(value);\n\n      if (cf.type === 'number') {\n          body = { value: { number: strValue } };\n      } else if (cf.type === 'date') {\n          body = { value: { date: strValue } };\n      } else {\n          body = { value: { text: strValue } };\n      }\n      \n      outputs.push({ json: { cardId, cfId: cf.id, body } });\n  }\n}\n\nreturn outputs;"
+      },
+      "id": "6bcd9394-1a40-4278-a641-5607de7f7f20",
+      "name": "Function - Build CF",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        896,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0f21bd12",
+              "leftValue": "={{ $json.cfId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fa2f96f2-9808-476e-a988-264a96ead7dc",
+      "name": "If - Has CF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Datos aplanados del Higienizador: contiene question_* + zoho_customer_id + is_new_client\nconst higienizado = $('Higienizador de Datos').first().json;\nconst inputData = $input.first().json;\n\n// Resolver customer_id: si el cliente era nuevo viene de 'Crear Cliente Zoho' (en inputData);\n// si ya existia, viene del Higienizador.\nlet customer_id = higienizado.zoho_customer_id;\nif (!customer_id) {\n    customer_id = inputData.zoho_customer_id\n        || inputData.contact_id\n        || (inputData.contact ? inputData.contact.contact_id : null);\n}\nif (!customer_id) throw new Error(\"No se encontro ID de cliente Zoho.\");\n\n// Parseo robusto de montos: soporta \"1500000\", \"1,500,000\", \"1.500.000\", \"1.500.000,75\", \"1500000.50\"\nfunction parseMonto(raw) {\n    if (raw === null || raw === undefined) return 0;\n    let s = String(raw).trim();\n    if (!s) return 0;\n    s = s.replace(/[^\\d.,]/g, '');\n    if (!s) return 0;\n    const hasComma = s.includes(',');\n    const hasDot = s.includes('.');\n    if (hasComma && hasDot) {\n        if (s.lastIndexOf(',') > s.lastIndexOf('.')) {\n            s = s.replace(/\\./g, '').replace(',', '.');\n        } else {\n            s = s.replace(/,/g, '');\n        }\n    } else if (hasComma) {\n        const parts = s.split(',');\n        const isThousands = parts.length >= 2 && parts.slice(1).every(p => p.length === 3);\n        if (isThousands) {\n            s = s.replace(/,/g, '');\n        } else {\n            s = s.replace(',', '.');\n        }\n    } else if (hasDot) {\n        const parts = s.split('.');\n        if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) {\n            s = s.replace(/\\./g, '');\n        }\n    }\n    return parseFloat(s) || 0;\n}\n\n// Filas 1-10 del Tally (deben coincidir con 'Function - Format Table')\nconst rows = [\n    { proc: 'question_2PYeke', ent: 'question_6NY7kA', obli: 'question_1VYlKg', monto: 'question_ddo6Ar' },\n    { proc: 'question_xY7pQd', ent: 'question_7xYWDa', obli: 'question_MR2bOl', monto: 'question_YabQON' },\n    { proc: 'question_ZaANVV', ent: 'question_bdM7k6', obli: 'question_Jzr6Rr', monto: 'question_DzoN1l' },\n    { proc: 'question_Nox6V0', ent: 'question_AvYdJy', obli: 'question_gGV0AP', monto: 'question_lrjyAo' },\n    { proc: 'question_qVqdBO', ent: 'question_B7YX1e', obli: 'question_yYb6y8', monto: 'question_RPQ0LK' },\n    { proc: 'question_QVqDrY', ent: 'question_kE4yAr', obli: 'question_X07DGP', monto: 'question_oGZyOb' },\n    { proc: 'question_9QYW1E', ent: 'question_vYaABg', obli: 'question_8xYKkl', monto: 'question_GlVz0e' },\n    { proc: 'question_eRG6Ax', ent: 'question_K146og', obli: 'question_0OYxM9', monto: 'question_OGZz0a' },\n    { proc: 'question_Wz6Noe', ent: 'question_LpjbGy', obli: 'question_zYAqzk', monto: 'question_VJa08j' },\n    { proc: 'question_ad16xZ', ent: 'question_pONKA1', obli: 'question_5xYzkN', monto: 'question_PON601' }\n];\n\nlet montoDeuda = 0;\nlet cantidadEntidades = 0;\nfor (const row of rows) {\n    const proc = higienizado[row.proc];\n    if (proc && String(proc).trim() && String(proc).trim() !== 'null') {\n        cantidadEntidades += 1;\n        montoDeuda += parseMonto(higienizado[row.monto]);\n    }\n}\n\nif (cantidadEntidades === 0) {\n    throw new Error(\"El formulario Tally no reporta ninguna entidad. Revisar la card en Trello.\");\n}\nif (montoDeuda <= 0) {\n    throw new Error(`Monto de deuda invalido (${montoDeuda}) tras sumar ${cantidadEntidades} entidad(es).`);\n}\n\n// Fee scale. ILLUSTRATIVE VALUES: the client's real fee schedule is private.\nconst MIN_FEE = 500000, SMALL_DEBT_LIMIT = 2000000, MID_DEBT_LIMIT = 10000000;\nconst MID_RATE = 0.25, HIGH_RATE = 0.15;\nlet valorHonorarios = 0;\nlet porcentajeTarifa = 0;\nlet descripcionTarifa = \"\";\nif (montoDeuda < SMALL_DEBT_LIMIT) {\n    valorHonorarios = MIN_FEE;\n    descripcionTarifa = \"Flat fee for small debts\";\n} else if (montoDeuda < MID_DEBT_LIMIT) {\n    porcentajeTarifa = MID_RATE * 100;\n    valorHonorarios = montoDeuda * MID_RATE;\n    descripcionTarifa = `${porcentajeTarifa}% of the obligation`;\n} else {\n    porcentajeTarifa = HIGH_RATE * 100;\n    valorHonorarios = montoDeuda * HIGH_RATE;\n    descripcionTarifa = `${porcentajeTarifa}% of the obligation`;\n}\n// Minimum fee always applies\nif (valorHonorarios < MIN_FEE) {\n    valorHonorarios = MIN_FEE;\n    porcentajeTarifa = 0;\n    descripcionTarifa = \"Minimum fee applied\";\n}\nvalorHonorarios = Math.round(valorHonorarios);\n\n// Formato CO para la descripcion visible al cliente\nconst montoFormateado = montoDeuda.toLocaleString('es-CO', { maximumFractionDigits: 0 });\nconst descripcionLineItem = porcentajeTarifa > 0\n    ? `${porcentajeTarifa}% del valor de la obligacion - Saldo reportado: $${montoFormateado}`\n    : `${descripcionTarifa} - Saldo reportado: $${montoFormateado}`;\n\n// Payload Zoho. Estructura intencional: rate = deuda total, discount = (deuda - honorarios).\n// Disenada por el cliente Firm para mostrar visualmente el \"descuento\" como tecnica comercial.\nconst cleanPayload = {\n    customer_id: customer_id,\n    line_items: [{\n        name: \"Gestion de Eliminacion de Reporte (Habeas Data)\",\n        description: descripcionLineItem,\n        rate: (montoDeuda > valorHonorarios) ? montoDeuda : valorHonorarios,\n        discount: (montoDeuda > valorHonorarios) ? (montoDeuda - valorHonorarios) : 0,\n        quantity: 1\n    }],\n    date: new Date().toISOString().split('T')[0]\n};\n\n// Propagar los question_* aplanados del Higienizador para que 'Function - Build CF' los encuentre\nreturn [{\n    json: {\n        ...higienizado,\n        zoho_customer_id: customer_id,\n        cantidadEntidades: cantidadEntidades,\n        montoDeudaTotal: montoDeuda,\n        valorTotal: valorHonorarios,\n        zoho_estimate_payload: cleanPayload\n    }\n}];"
+      },
+      "id": "2a59e9a5-92cc-4e00-9e3c-7400d244a507",
+      "name": "Code - Calculadora",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://invoice.zoho.com/api/v3/estimates",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-com-zoho-invoice-organizationid",
+              "value": "YOUR_ZOHO_ORG_ID"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "JSONString",
+              "value": "={{ JSON.stringify($json.zoho_estimate_payload) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1b3f6ebd-d260-4f97-8f07-83f37a4c5be8",
+      "name": "Crear Cotización Zoho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        240
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://invoice.zoho.com/api/v3/estimates/{{ $json.estimate.estimate_id }}/status/sent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-com-zoho-invoice-organizationid",
+              "value": "YOUR_ZOHO_ORG_ID"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "181876df-4163-4fd4-9c39-bd42840100f6",
+      "name": "HTTP - Activar Cotización",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        240
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "let zohoData = {};\ntry {\n    // Intentamos sacar la info del nodo que crea la cotización\n    zohoData = $items(\"Crear Cotización Zoho\")[0].json;\n} catch (e) {}\n\nconst tallyDataRaw = $items(\"Tally Trigger\")[0].json;\nconst cardId = $items(\"Create Card\")[0].json.id;\n\n// Función para limpiar los datos y evitar el \"null\"\nconst getVal = (obj) => {\n    if (obj === null || obj === undefined) return null;\n    if (typeof obj === 'object' && obj.hasOwnProperty('value')) {\n        return (obj.value === null || obj.value === \"null\") ? null : obj.value;\n    }\n    return (obj === \"null\") ? null : obj;\n};\n\nconst rows = [\n    { proc: 'question_2PYeke', ent: 'question_6NY7kA', obli: 'question_1VYlKg', monto: 'question_ddo6Ar' },\n    { proc: 'question_xY7pQd', ent: 'question_7xYWDa', obli: 'question_MR2bOl', monto: 'question_YabQON' },\n    { proc: 'question_ZaANVV', ent: 'question_bdM7k6', obli: 'question_Jzr6Rr', monto: 'question_DzoN1l' },\n    { proc: 'question_Nox6V0', ent: 'question_AvYdJy', obli: 'question_gGV0AP', monto: 'question_lrjyAo' },\n    { proc: 'question_qVqdBO', ent: 'question_B7YX1e', obli: 'question_yYb6y8', monto: 'question_RPQ0LK' },\n    { proc: 'question_QVqDrY', ent: 'question_kE4yAr', obli: 'question_X07DGP', monto: 'question_oGZyOb' },\n    { proc: 'question_9QYW1E', ent: 'question_vYaABg', obli: 'question_8xYKkl', monto: 'question_GlVz0e' },\n    { proc: 'question_eRG6Ax', ent: 'question_K146og', obli: 'question_0OYxM9', monto: 'question_OGZz0a' },\n    { proc: 'question_Wz6Noe', ent: 'question_LpjbGy', obli: 'question_zYAqzk', monto: 'question_VJa08j' },\n    { proc: 'question_ad16xZ', ent: 'question_pONKA1', obli: 'question_5xYzkN', monto: 'question_PON601' }\n];\n\nlet procesosMarkdown = \"\";\nfor (const row of rows) {\n    const p = getVal(tallyDataRaw[row.proc]);\n    const e = getVal(tallyDataRaw[row.ent]);\n    const o = getVal(tallyDataRaw[row.obli]);\n    const m = getVal(tallyDataRaw[row.monto]);\n\n    // SOLO agrega la sección si el proceso tiene nombre real\n    if (p) {\n        procesosMarkdown += `📄 **PROCESO:** ${p}\\n`;\n        procesosMarkdown += `🏢 **ENTIDAD:** ${e || 'N/A'}\\n`;\n        procesosMarkdown += `1️⃣2️⃣ **No. OBLIGACIÓN:** **${o || 'N/A'}**\\n`;\n        procesosMarkdown += `💰 **MONTO:** ${m || '0'}\\n`;\n        procesosMarkdown += `---\\n`;\n    }\n}\n\nconst estimate = zohoData.estimate || {};\nconst finalDescription = `**📋 Resumen de Procesos**\\n\\n${procesosMarkdown}\\n**💰 Cotización Generada**\\n**No. Cotización:** ${estimate.estimate_number || \"Pendiente\"}\\n🔗 [VER COTIZACIÓN PDF](${estimate.public_url || estimate.estimate_url || \"#\"})`;\n\nreturn [{ json: { tablaMarkdown: finalDescription, cardId } }];"
+      },
+      "id": "883d762e-eb65-4222-b4ca-04c1eb9c0d72",
+      "name": "Function - Format Table",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "formId": "5BBvGv"
+      },
+      "type": "n8n-nodes-tallyforms.tallyTrigger",
+      "typeVersion": 2,
+      "position": [
+        -2688,
+        128
+      ],
+      "id": "733e8bb8-f41a-4786-bb2c-f8b0955f429b",
+      "name": "Tally Trigger",
+      "credentials": {
+        "tallyApi": {
+          "id": "",
+          "name": "tallyApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://api.trello.com/1/card/{{$json.cardId}}/customField/{{$json.cfId}}/item",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "trelloApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {}
+      },
+      "id": "3139ff17-d718-4eb0-b191-dae14e308020",
+      "name": "HTTP - Set CustomField1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        48
+      ],
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "id": {
+          "__rl": true,
+          "value": "={{ $json.cardId }}",
+          "mode": "id"
+        },
+        "updateFields": {
+          "desc": "={{ $json.tablaMarkdown }}"
+        }
+      },
+      "id": "2dd0650a-db14-4c0a-8c64-83cdf818b873",
+      "name": "Update a card1",
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        240
+      ],
+      "credentials": {
+        "trelloApi": {
+          "id": "",
+          "name": "trelloApi (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://invoice.zoho.com/api/v3/contacts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "YOUR_ZOHO_ORG_ID"
+            },
+            {
+              "name": "search_text",
+              "value": "={{ ($('Tally Trigger').first().json.question_EWGX1l.value || '').toString().trim() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "buscar-cedula-zoho-1",
+      "name": "Buscar Cedula Zoho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1344,
+        320
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "chk-upd-1",
+              "leftValue": "={{ $json.needs_email_update }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-actualizar-email-1",
+      "name": "Actualizar Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -672,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ `https://invoice.zoho.com/api/v3/contacts/${$('Higienizador de Datos').first().json.zoho_customer_id}` }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "YOUR_ZOHO_ORG_ID"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "get-contacto-zoho-1",
+      "name": "GET Contacto Actual Zoho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -448,
+        288
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const currentContact = $('GET Contacto Actual Zoho').first().json.contact;\nconst higienizado    = $('Higienizador de Datos').first().json;\n\nconst tallyEmail = higienizado.tally_email || '';\nconst tallyPhone = higienizado.tally_phone || '';\nconst cedula     = String(higienizado.question_EWGX1l || '').trim();\n\nconst existingPersons = (currentContact.contact_persons || []).map(p => ({\n    contact_person_id:  p.contact_person_id,\n    first_name:         p.first_name  || '',\n    last_name:          p.last_name   || '',\n    email:              p.email       || '',\n    phone:              p.phone       || ''\n}));\n\nconst alreadyPresent = existingPersons.some(\n    p => p.email.toLowerCase().trim() === tallyEmail.toLowerCase().trim()\n);\n\nconst updatedPersons = [...existingPersons];\nif (!alreadyPresent && tallyEmail) {\n    updatedPersons.push({\n        email:              tallyEmail,\n        phone:              tallyPhone,\n        first_name:         '',\n        last_name:          ''\n    });\n}\n\nlet notes = currentContact.notes || '';\nif (cedula && !notes.includes(cedula)) {\n    notes = notes ? notes + '\\ncedula: ' + cedula : 'cedula: ' + cedula;\n}\n\nreturn [{ json: {\n    contact_id:     currentContact.contact_id,\n    contact_name:   currentContact.contact_name,\n    contact_persons: updatedPersons,\n    notes:          notes\n}}];"
+      },
+      "id": "build-updated-contact-1",
+      "name": "Build Updated Contact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ `https://invoice.zoho.com/api/v3/contacts/${$json.contact_id}` }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "oAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "organization_id",
+              "value": "YOUR_ZOHO_ORG_ID"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({contact_name: $json.contact_name, contact_persons: $json.contact_persons, notes: $json.notes}) }}",
+        "options": {}
+      },
+      "id": "put-actualizar-contacto-1",
+      "name": "PUT Actualizar Contacto Zoho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        288
+      ],
+      "credentials": {
+        "oAuth2Api": {
+          "id": "",
+          "name": "oAuth2Api (set your own)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "HTTP - Get Lists": {
+      "main": [
+        [
+          {
+            "node": "Function - Find List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Function - Find List": {
+      "main": [
+        [
+          {
+            "node": "Create Card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Card": {
+      "main": [
+        [
+          {
+            "node": "Buscar Email Zoho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Email Zoho": {
+      "main": [
+        [
+          {
+            "node": "¿Existe por Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Existe por Email?": {
+      "main": [
+        [
+          {
+            "node": "Higienizador de Datos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Buscar Cedula Zoho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Nombre Zoho": {
+      "main": [
+        [
+          {
+            "node": "Higienizador de Datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Higienizador de Datos": {
+      "main": [
+        [
+          {
+            "node": "¿Es Nuevo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es Nuevo?": {
+      "main": [
+        [
+          {
+            "node": "Crear Cliente Zoho",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Actualizar Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Cliente Zoho": {
+      "main": [
+        [
+          {
+            "node": "Unir Flujo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unir Flujo": {
+      "main": [
+        [
+          {
+            "node": "Code - Calculadora",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Get CustomFields": {
+      "main": [
+        [
+          {
+            "node": "Function - Build CF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Function - Build CF": {
+      "main": [
+        [
+          {
+            "node": "If - Has CF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Has CF": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Set CustomField1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Calculadora": {
+      "main": [
+        [
+          {
+            "node": "Crear Cotización Zoho",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP - Get CustomFields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear Cotización Zoho": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Activar Cotización",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Activar Cotización": {
+      "main": [
+        [
+          {
+            "node": "Function - Format Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Function - Format Table": {
+      "main": [
+        [
+          {
+            "node": "Update a card1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tally Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Get Lists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Cedula Zoho": {
+      "main": [
+        [
+          {
+            "node": "Buscar Nombre Zoho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar Email?": {
+      "main": [
+        [
+          {
+            "node": "GET Contacto Actual Zoho",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unir Flujo",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "GET Contacto Actual Zoho": {
+      "main": [
+        [
+          {
+            "node": "Build Updated Contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Updated Contact": {
+      "main": [
+        [
+          {
+            "node": "PUT Actualizar Contacto Zoho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PUT Actualizar Contacto Zoho": {
+      "main": [
+        [
+          {
+            "node": "Unir Flujo",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

@@ -1,0 +1,443 @@
+{
+  "name": "LLM contact classifier (batched)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "34e9b2fe-3e6f-48e8-bbf0-aafe1442aff4",
+      "name": "Cuando hago click en Execute",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2016,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "GOOGLE_FILE_ID",
+          "mode": "list",
+          "cachedResultName": "Datos DELEGADOS Partners - Consejeros.xlsx"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1561606567,
+          "mode": "list",
+          "cachedResultName": "Hoja1"
+        },
+        "options": {}
+      },
+      "id": "2f5e57f8-adcb-4630-b346-5fe05842268a",
+      "name": "1. Leer Lista Partners",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.3,
+      "position": [
+        -1792,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "googleSheetsOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  { json: { sheetName: 'PEREIRA' } }\n];"
+      },
+      "id": "1bd4d3ab-66e8-4b01-b953-3856dc4cf77a",
+      "name": "2. Definir Pestañas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1568,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "d45e287a-d149-440d-b67c-765417a5bf2f",
+      "name": "3. Loop por Pestañas",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1344,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "GOOGLE_FILE_ID",
+          "mode": "list",
+          "cachedResultName": "Stakeholders copia"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $json.sheetName }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "3d819602-765c-4ef9-b00e-6e66d3aba95b",
+      "name": "4. Leer Pestaña Actual",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.3,
+      "position": [
+        -1120,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "googleSheetsOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// --- LÓGICA DE PRE-FILTRADO ---\nconst sourceItems = $input.all();\n\n// Partners DATA\nlet anccItems = [];\ntry { anccItems = $(\"1. Leer Lista Partners\").all(); } catch (e) {}\nconst anccEmails = anccItems.map(i => i.json['Correo'] ? i.json['Correo'].toString().toLowerCase().trim() : \"\").filter(e => e !== \"\");\n\nconst keywordsAliados = [\"CONSEJO\", \"Partners\", \"SECRETARÍA\", \"MINISTERIO\", \"CÁMARA DE COMERCIO\", \"INVERSIONISTA\", \"GOBERNACIÓN\", \"ALCALDÍA\", \"SENA\", \"UNIVERSIDAD\"];\n\nconst clean = (text) => text ? text.toString().trim() : \"\";\nconst cleanLow = (text) => text ? text.toString().toLowerCase().trim() : \"\";\n\nconst results = [];\n\n// Recuperar nombre de hoja\nlet sourceSheet = \"General\";\ntry { sourceSheet = $(\"3. Loop por Pestañas\").first().json.sheetName; } catch(e) {}\n\nfor (const item of sourceItems) {\n    const json = item.json;\n    const keys = Object.keys(json);\n    const findValue = (s) => { for (const t of s) { const k = keys.find(k => k && cleanLow(k).includes(cleanLow(t))); if (k && json[k]) return json[k]; } return null; };\n\n    let name = findValue([\"Nombre\", \"Razon\", \"Razón\", \"Empresa\", \"Cliente\"]) || 'Sin Nombre';\n    let email = findValue([\"Correo\", \"Email\"]) || '';\n    let phone = findValue([\"Tel\", \"Cel\", \"Movil\"]) || '';\n    let activity = findValue([\"CIIU\", \"Actividad\", \"Descripcion\", \"Servicio\"]) || '';\n    let role = findValue([\"Rol\", \"Profesion\", \"Cargo\"]) || '';\n    let description = `${role} ${activity}`.trim();\n    if (description === \"\") description = \"Sin descripción\";\n\n    let category = \"PENDIENTE_IA\";\n    let reason = \"\";\n    let confidence = \"\";\n\n    // Reglas Locales\n    if (email && anccEmails.includes(cleanLow(email))) { category = \"ALIADO\"; reason = \"Partners\"; }\n    else if (keywordsAliados.some(k => (cleanLow(name)+cleanLow(description)).includes(cleanLow(k)))) { category = \"ALIADO\"; reason = \"Palabra Clave\"; }\n\n    if (name === 'Sin Nombre' && email === '') continue;\n\n    results.push({\n        json: {\n            id_temp: Math.random().toString(36).substring(7),\n            Nombre: clean(name),\n            Email: clean(email),\n            Telefono: clean(phone),\n            Descripcion: clean(description),\n            Clasificacion: category,\n            Razon: reason,\n            Fuente: sourceSheet\n        }\n    });\n}\nreturn results;"
+      },
+      "id": "9a57c0f2-607c-4f95-afee-841fa2e82a15",
+      "name": "5. Normalizar Datos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -896,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 15,
+        "options": {}
+      },
+      "id": "9427c13a-c82f-47d3-afe8-99e39de26b98",
+      "name": "6. El Autobús (Lote de 15)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -672,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Preparamos el texto para la IA\nconst items = $input.all();\nconst pendientes = items.filter(i => i.json.Clasificacion === \"PENDIENTE_IA\");\n\nif (pendientes.length === 0) return [{json: { skipAI: true, results: [] }}];\n\nlet promptText = \"Clasifica esta lista de personas para 'Org'.\\nReglas: INTERNO (Empleado), PROVEEDOR (Servicios), CLIENTE (Paga), ALIADO (Gobierno/ONG).\\n\\nLISTA A CLASIFICAR:\\n\";\n\npendientes.forEach(p => {\n  promptText += `- ID: ${p.json.id_temp} | Nombre: ${p.json.Nombre} | Desc: ${p.json.Descripcion}\\n`;\n});\n\npromptText += \"\\nSALIDA JSON OBLIGATORIA: Devuelve SOLAMENTE un Array de JSON válido con este formato: [{\\\"id\\\": \\\"...\\\", \\\"Clasificacion\\\": \\\"...\\\", \\\"Razon\\\": \\\"...\\\"}] \";\n\nreturn [{ json: { promptText, skipAI: false } }];"
+      },
+      "id": "9f58df60-1714-481f-bf64-b072fccee386",
+      "name": "7. Crear Prompt Grupal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.skipAI }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "c71d084f-4b13-491d-8512-144a166c4a8e",
+      "name": "8. ¿Hay gente para IA?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// UNIR RESULTADOS IA CON DATOS ORIGINALES\n\n// 1. Datos Originales del Lote (Vienen del nodo Autobús)\nconst originalItems = $(\"6. El Autobús (Lote de 15)\").all();\n\n// 2. Resultados de la IA (Si hubo)\nlet aiResults = [];\ntry {\n    // Intentamos leer la salida de la IA. \n    // A veces viene como objeto directo, a veces dentro de una propiedad content\n    const aiNode = $(\"9. LLM classify batch\").first();\n    if (aiNode && !aiNode.json.error) {\n       // Si Gemini devuelve un objeto con claves numéricas o un array directo\n       const content = aiNode.json;\n       // Si es un array directo:\n       if (Array.isArray(content)) aiResults = content;\n       // Si está anidado (común en algunos nodos):\n       else if (content.text || content.content) {\n          let cleanJson = content.text || content.content;\n          if (cleanJson.includes('```')) {\n              cleanJson = cleanJson.replace(/```(json)?/gi, '').replace(/```/gi, '').trim();\n          }\n          try {\n              aiResults = JSON.parse(cleanJson);\n          } catch(e) {\n              console.log(\"Error JSON estricto:\", e.message, cleanJson);\n              aiResults = [];\n          }\n       }\n       else aiResults = [content]; // Fallback\n       \n       // Aplanamos si es necesario\n       aiResults = aiResults.flat();\n    }\n} catch(e) {\n    console.log(\"Error parseando IA: \" + e.message);\n}\n\nconst finalOutput = [];\n\nfor (const item of originalItems) {\n    const data = item.json;\n    \n    if (data.Clasificacion === \"ALIADO\") {\n        finalOutput.push({ json: data });\n        continue;\n    }\n\n    // Buscar la respuesta de la IA por ID\n    const match = aiResults.find(r => r.id === data.id_temp || r.ID === data.id_temp);\n    \n    if (match) {\n        data.Clasificacion = match.Clasificacion || \"PENDIENTE_REVISION\";\n        data.Razon = match.Razon || \"IA procesada\";\n    } else {\n        data.Razon = \"Error en respuesta IA\";\n    }\n    \n    // Limpiar ID temporal\n    delete data.id_temp;\n    finalOutput.push({ json: data });\n}\n\nreturn finalOutput;"
+      },
+      "id": "bee1c99a-73f9-494d-825e-ae3739594c6f",
+      "name": "10. Desagrupar y Unir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "GOOGLE_FILE_ID",
+          "mode": "list",
+          "cachedResultName": "Base de Datos Stakeholders Org - FINAL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('3. Loop por Pestañas').first().json.sheetName }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "0bcb2095-5122-4966-a14b-2dbafa548c3a",
+      "name": "11. Escribir Lote",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.3,
+      "position": [
+        576,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "googleSheetsOAuth2Api (set your own)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "ac862f40-7ab0-4780-9a08-5d3436976663",
+      "name": "Esperar 5s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        800,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        0,
+        0
+      ],
+      "id": "41841dbd-5712-4bdb-be9e-965541dd4cd5",
+      "name": "9. LLM classify batch",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -16,
+        208
+      ],
+      "id": "3c81fa1e-2ab4-420f-bc64-3cfd814be238",
+      "name": "OpenAI Chat Model",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Cuando hago click en Execute": {
+      "main": [
+        [
+          {
+            "node": "1. Leer Lista Partners",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1. Leer Lista Partners": {
+      "main": [
+        [
+          {
+            "node": "2. Definir Pestañas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2. Definir Pestañas": {
+      "main": [
+        [
+          {
+            "node": "3. Loop por Pestañas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3. Loop por Pestañas": {
+      "main": [
+        [],
+        [
+          {
+            "node": "4. Leer Pestaña Actual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4. Leer Pestaña Actual": {
+      "main": [
+        [
+          {
+            "node": "5. Normalizar Datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5. Normalizar Datos": {
+      "main": [
+        [
+          {
+            "node": "6. El Autobús (Lote de 15)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6. El Autobús (Lote de 15)": {
+      "main": [
+        [
+          {
+            "node": "3. Loop por Pestañas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "7. Crear Prompt Grupal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7. Crear Prompt Grupal": {
+      "main": [
+        [
+          {
+            "node": "8. ¿Hay gente para IA?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8. ¿Hay gente para IA?": {
+      "main": [
+        [
+          {
+            "node": "9. LLM classify batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10. Desagrupar y Unir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10. Desagrupar y Unir": {
+      "main": [
+        [
+          {
+            "node": "11. Escribir Lote",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11. Escribir Lote": {
+      "main": [
+        [
+          {
+            "node": "Esperar 5s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9. LLM classify batch": {
+      "main": [
+        [
+          {
+            "node": "10. Desagrupar y Unir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "9. LLM classify batch",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar 5s": {
+      "main": [
+        [
+          {
+            "node": "6. El Autobús (Lote de 15)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
