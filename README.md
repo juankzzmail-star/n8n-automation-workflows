@@ -315,4 +315,4 @@ flowchart LR
 
 These workflows run (or ran) in production for real clients. Before publishing them I removed credentials, webhook IDs, document and board IDs, organization IDs, emails, phone numbers, client names and pinned data, and replaced the client's fee schedule with illustrative values. Every workflow is exported as inactive.
 
-Juan Camilo Martínez · AI Automation Engineer · [LinkedIn](https://www.linkedin.com/in/juancamilomartinez) · [evidence-kpi-engine](https://github.com/juankzzmail-star/evidence-kpi-engine)
+Juan Camilo Martínez · AI Automation Engineer · [LinkedIn](https://www.linkedin.com/in/juan-camilo-mart%C3%ADnez-9131a7379/) · [evidence-kpi-engine](https://github.com/juan-camilo-martinez/evidence-kpi-engine)
