@@ -227,7 +227,7 @@ flowchart LR
 - **The rest go to the LLM in batches of 15**, in one prompt per batch with a strict JSON output, then the answers are matched back to each contact by a temporary ID.
 - A short wait between batches keeps it under the provider's rate limits.
 
-This approach took the categorization from days of manual work to minutes, across more than 500 records.
+Rules handle the obvious cases for free, so the LLM only sees the ambiguous ones, and a whole batch costs one call instead of fifteen.
 
 > Note: in the exported version, the merge step still pointed to an LLM node by its old name. I fixed that reference while sanitizing. The rest of the logic is unchanged.
 
